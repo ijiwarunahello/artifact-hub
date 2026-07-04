@@ -91,7 +91,6 @@ variable references.
 | `artifact_search` | Search content |
 | `storage_stats` | Inspect R2 usage |
 | `artifact_delete` | Permanently delete an artifact |
-| `tool_stl_view` | Build an STL preview URL |
 
 ## Development
 

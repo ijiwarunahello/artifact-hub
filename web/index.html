@@ -8,27 +8,35 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" id="brand" href="/">artifact hub</a>
-  <div class="status" id="status">connecting…</div>
+  <div class="topbar-left">
+    <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Toggle sidebar">&#9776;</button>
+    <a class="brand" id="brand" href="/">artifact hub</a>
+  </div>
+  <div class="status" id="status" aria-live="polite">connecting…</div>
 </header>
 <main class="layout mobile-list" id="layout">
   <aside class="sidebar">
     <div class="controls">
-      <input type="search" id="search" placeholder="search…" autocomplete="off" />
-      <select id="kind">
-        <option value="">all kinds</option>
-        <option value="html">html</option>
-        <option value="markdown">markdown</option>
-        <option value="code">code</option>
-        <option value="svg">svg</option>
-        <option value="mermaid">mermaid</option>
-      </select>
+      <input type="search" id="search" placeholder="search…" autocomplete="off" aria-label="Search artifacts" />
+      <div class="filter-row">
+        <select id="kind" aria-label="Filter by kind">
+          <option value="">all kinds</option>
+          <option value="html">html</option>
+          <option value="markdown">markdown</option>
+          <option value="code">code</option>
+          <option value="svg">svg</option>
+          <option value="mermaid">mermaid</option>
+        </select>
+        <select id="tag" aria-label="Filter by tag">
+          <option value="">all tags</option>
+        </select>
+      </div>
     </div>
-    <ul id="list" class="list"></ul>
+    <ul id="list" class="list" role="listbox" aria-label="Artifacts"></ul>
   </aside>
   <section class="preview">
     <div class="preview-header">
-      <button class="back-button" id="back-to-list" type="button">&lt; list</button>
+      <button class="back-button" id="back-to-list" type="button">&#8592; list</button>
       <div class="preview-title" id="preview-header"></div>
     </div>
     <div class="preview-empty" id="preview-empty">
@@ -48,9 +56,6 @@
           <h2 class="section-title">recent</h2>
           <ul class="recent-list" id="recent-list"></ul>
         </section>
-        <nav class="top-links">
-          <a href="/t/stl"><span class="glyph">&gt;</span> stl viewer</a>
-        </nav>
       </div>
     </div>
     <iframe id="frame" class="frame" title="artifact preview" hidden></iframe>

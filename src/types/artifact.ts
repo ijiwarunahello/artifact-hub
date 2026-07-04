@@ -11,6 +11,8 @@ export type CreatableArtifactKind = (typeof CREATABLE_ARTIFACT_KINDS)[number];
 export interface ArtifactSource {
   agent?: string;
   session?: string;
+  project?: string;
+  repo?: string;
 }
 
 export interface ArtifactMeta {
@@ -21,6 +23,7 @@ export interface ArtifactMeta {
   tags: string[];
   source?: ArtifactSource;
   summary?: string;
+  related?: string[];
   contentBytes?: number;
   createdAt: string;
   updatedAt: string;
@@ -45,6 +48,7 @@ export interface CreateInput {
   summary?: string;
   language?: string;
   source?: ArtifactSource;
+  related?: string[];
 }
 
 export interface UpdateInput {
@@ -55,6 +59,7 @@ export interface UpdateInput {
   summary?: string;
   language?: string;
   source?: ArtifactSource;
+  related?: string[];
 }
 
 export interface ListFilter {
@@ -68,6 +73,8 @@ export interface ListFilter {
 export interface SearchHit {
   meta: ArtifactMeta;
   snippet: string;
+  score?: number;
+  matchedTerms?: string[];
 }
 
 export const KIND_EXTENSIONS: Record<ArtifactKind, string> = {

@@ -116,6 +116,7 @@ export class ArtifactStore implements IArtifactStore {
       tags: input.tags ?? [],
       source: input.source,
       summary: input.summary,
+      related: input.related,
       contentBytes,
       createdAt: existing?.createdAt ?? isoNow,
       updatedAt: isoNow,
@@ -146,6 +147,7 @@ export class ArtifactStore implements IArtifactStore {
       summary: input.summary ?? existing.summary,
       language: input.language ?? existing.language,
       source: input.source ?? existing.source,
+      related: input.related ?? existing.related,
       contentBytes,
       updatedAt: isoNow,
     };
@@ -208,26 +210,38 @@ export class ArtifactStore implements IArtifactStore {
   ): Promise<SearchHit[]> {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const hits: SearchHit[] = [];
+    const terms = q.split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return [];
     const limit = opts.limit ?? 20;
     const candidates = this.list({ kind: opts.kind, tag: opts.tag });
+    const scored: SearchHit[] = [];
     for (const meta of candidates) {
-      const text = await fs.readFile(this.contentPath(meta), "utf8").catch(() => "");
-      const haystack = [
-        meta.title,
-        meta.summary ?? "",
-        meta.tags.join(" "),
-        text,
-      ].join("\n");
-      const idx = haystack.toLowerCase().indexOf(q);
-      if (idx === -1) continue;
-      const start = Math.max(0, idx - 60);
-      const end = Math.min(haystack.length, idx + q.length + 60);
-      const snippet = haystack.slice(start, end).replace(/\s+/g, " ").trim();
-      hits.push({ meta, snippet });
-      if (hits.length >= limit) break;
+      const body = await fs.readFile(this.contentPath(meta), "utf8").catch(() => "");
+      const titleLower = meta.title.toLowerCase();
+      const summaryLower = (meta.summary ?? "").toLowerCase();
+      const tagsLower = meta.tags.join(" ").toLowerCase();
+      const bodyLower = body.toLowerCase();
+      const matched: string[] = [];
+      let score = 0;
+      for (const t of terms) {
+        const inTitle = titleLower.includes(t);
+        const inSummary = summaryLower.includes(t);
+        const inTags = tagsLower.includes(t);
+        const inBody = bodyLower.includes(t);
+        if (!inTitle && !inSummary && !inTags && !inBody) { score = -1; break; }
+        if (inTitle) score += 10;
+        if (inSummary) score += 5;
+        if (inTags) score += 3;
+        if (inBody) score += 1;
+        matched.push(t);
+      }
+      if (score < 0) continue;
+      const haystack = [meta.title, meta.summary ?? "", meta.tags.join(" "), body].join("\n");
+      const snippet = buildSnippet(haystack, terms);
+      scored.push({ meta, snippet, score, matchedTerms: matched });
     }
-    return hits;
+    scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    return scored.slice(0, limit);
   }
 
   metas(): ArtifactMeta[] {
@@ -258,6 +272,29 @@ export class ArtifactStore implements IArtifactStore {
     const totalBytes = artifacts.reduce((sum, a) => sum + a.bytes, 0);
     return { totalBytes, objectCount: artifacts.length, artifacts };
   }
+}
+
+function buildSnippet(haystack: string, terms: string[]): string {
+  const lower = haystack.toLowerCase();
+  const positions: number[] = [];
+  for (const t of terms) {
+    const idx = lower.indexOf(t);
+    if (idx >= 0) positions.push(idx);
+  }
+  if (positions.length === 0) return "";
+  let best = positions[0]!;
+  if (positions.length > 1) {
+    positions.sort((a, b) => a - b);
+    let minSpan = Infinity;
+    for (let i = 0; i < positions.length; i++) {
+      const end = positions[Math.min(i + terms.length - 1, positions.length - 1)]!;
+      const span = end - positions[i]!;
+      if (span < minSpan) { minSpan = span; best = positions[i]!; }
+    }
+  }
+  const start = Math.max(0, best - 120);
+  const end = Math.min(haystack.length, best + 120);
+  return haystack.slice(start, end).replace(/\s+/g, " ").trim();
 }
 
 function resolveId(
