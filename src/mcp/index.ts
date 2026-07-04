@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { IArtifactStore } from "../store/interface.js";
 import { ARTIFACT_KINDS, CREATABLE_ARTIFACT_KINDS } from "../types/artifact.js";
+import { extractTextSummary } from "../http/summary.js";
 
 const MAX_CONTENT_BYTES = 2 * 1024 * 1024;
 
@@ -25,11 +26,6 @@ export function registerTools(
   publicBaseUrl: string,
 ): void {
   const urlFor = (id: string) => `${publicBaseUrl}/a/${id}`;
-  const toolUrl = (tool: string, params: Record<string, string>): string => {
-    const url = new URL(`${publicBaseUrl}/t/${tool}`);
-    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-    return url.toString();
-  };
 
   server.registerTool(
     "artifact_create",
@@ -49,8 +45,11 @@ export function registerTools(
           .object({
             agent: z.string().optional(),
             session: z.string().optional(),
+            project: z.string().optional(),
+            repo: z.string().optional(),
           })
           .optional(),
+        related: z.array(z.string()).optional(),
       },
     },
     async (args) => {
@@ -89,6 +88,7 @@ export function registerTools(
         tags: z.array(z.string()).optional(),
         summary: z.string().max(500).optional(),
         language: z.string().max(40).optional(),
+        related: z.array(z.string()).optional(),
       },
     },
     async (args) => {
@@ -133,10 +133,13 @@ export function registerTools(
     {
       title: "Get artifact",
       description:
-        "Fetch the full content and metadata for an artifact by id. Use this to inject prior research into your context.",
-      inputSchema: { id: z.string().min(1) },
+        "Fetch the full content and metadata for an artifact by id. Use this to inject prior research into your context. Set summary_only=true to get metadata and a text summary without the full content (saves context window).",
+      inputSchema: {
+        id: z.string().min(1),
+        summary_only: z.boolean().optional(),
+      },
     },
-    async ({ id }) => {
+    async ({ id, summary_only }) => {
       const artifact = await store.get(id);
       if (!artifact) {
         return {
@@ -144,40 +147,18 @@ export function registerTools(
           isError: true,
         };
       }
+      if (summary_only) {
+        const textSummary = artifact.summary
+          ?? extractTextSummary(artifact.content, artifact.kind);
+        const { content: _, ...meta } = artifact;
+        return {
+          content: [{ type: "text" as const, text: textSummary }],
+          structuredContent: { ...meta, textSummary },
+        };
+      }
       return {
         content: [{ type: "text" as const, text: artifact.content }],
         structuredContent: { ...artifact },
-      };
-    },
-  );
-
-  server.registerTool(
-    "tool_stl_view",
-    {
-      title: "STL Preview",
-      description:
-        "Return a browser URL that renders an STL model in 3D. Provide artifact_id (an existing artifact saved as kind=code, language=stl) or src (a URL the browser can fetch).",
-      inputSchema: {
-        artifact_id: z.string().min(1).optional(),
-        src: z.string().min(1).optional(),
-      },
-    },
-    async ({ artifact_id, src }) => {
-      if (!artifact_id && !src) {
-        return {
-          content: [
-            { type: "text" as const, text: "either artifact_id or src is required" },
-          ],
-          isError: true,
-        };
-      }
-      const params: Record<string, string> = artifact_id
-        ? { artifact: artifact_id }
-        : { src: src! };
-      const url = toolUrl("stl", params);
-      return {
-        content: [{ type: "text" as const, text: url }],
-        structuredContent: { url },
       };
     },
   );

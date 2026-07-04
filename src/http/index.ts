@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import type { IArtifactStore } from "../store/interface.js";
 import { renderArtifact } from "./render.js";
-import { createToolsRouter } from "./tools/index.js";
 
 export function createHttpApp(opts: {
   store: IArtifactStore;
@@ -48,6 +47,20 @@ export function createHttpApp(opts: {
     });
   });
 
+  app.get("/api/search", async (c) => {
+    const url = new URL(c.req.url);
+    const q = url.searchParams.get("q") ?? "";
+    const kind = url.searchParams.get("kind") ?? undefined;
+    const tag = url.searchParams.get("tag") ?? undefined;
+    const limit = url.searchParams.get("limit");
+    const hits = await opts.store.search(q, {
+      kind: kind as never,
+      tag: tag ?? undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+    return c.json({ hits });
+  });
+
   app.get("/api/events", (c) => {
     const since = c.req.query("since") ?? "";
     const items = opts.store.list({ since: since || undefined });
@@ -72,8 +85,6 @@ export function createHttpApp(opts: {
       },
     });
   });
-
-  app.route("/t", createToolsRouter());
 
   return app;
 }
