@@ -9,12 +9,17 @@ export function createHttpApp(opts: {
   const app = new Hono();
 
   app.get("/api/health", (c) =>
-    c.json({ ok: true, version: opts.version, count: opts.store.metas().length }),
+    c.json({ ok: true, version: opts.version }),
   );
 
   app.get("/api/version", (c) =>
     c.json({ name: "artifact-hub", version: opts.version }),
   );
+
+  app.use("*", async (c, next) => {
+    await opts.store.init();
+    return next();
+  });
 
   app.get("/api/artifacts", (c) => {
     const url = new URL(c.req.url);

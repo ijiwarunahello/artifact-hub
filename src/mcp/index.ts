@@ -53,6 +53,7 @@ export function registerTools(
       },
     },
     async (args) => {
+      await store.init();
       assertSize(args.content);
       const stats = await store.storageStats();
       const contentBytes = new TextEncoder().encode(args.content).byteLength;
@@ -92,6 +93,7 @@ export function registerTools(
       },
     },
     async (args) => {
+      await store.init();
       if (args.content !== undefined) assertSize(args.content);
       const meta = await store.update(args);
       const url = urlFor(meta.id);
@@ -116,6 +118,7 @@ export function registerTools(
       },
     },
     async (args) => {
+      await store.init();
       const items = store.list(args);
       const text =
         items.length === 0
@@ -140,6 +143,7 @@ export function registerTools(
       },
     },
     async ({ id, summary_only }) => {
+      await store.init();
       const artifact = await store.get(id);
       if (!artifact) {
         return {
@@ -177,6 +181,7 @@ export function registerTools(
       },
     },
     async (args) => {
+      await store.init();
       const hits = await store.search(args.query, args);
       const text =
         hits.length === 0
@@ -203,6 +208,7 @@ export function registerTools(
       inputSchema: {},
     },
     async () => {
+      await store.init();
       const stats = await store.storageStats();
       const FREE_TIER = 10 * 1024 * 1024 * 1024;
       const pct = ((stats.totalBytes / FREE_TIER) * 100).toFixed(1);
@@ -239,6 +245,7 @@ export function registerTools(
       },
     },
     async ({ id }) => {
+      await store.init();
       if (!store.has(id)) {
         return {
           content: [{ type: "text" as const, text: `not found: ${id}` }],
@@ -340,8 +347,23 @@ export async function handleMcpRequest(
   publicBaseUrl: string,
   version: string,
 ): Promise<Response> {
-  const transport = new WebStandardStreamableHTTPServerTransport();
-  const server = buildServer(store, { publicBaseUrl, version });
-  await server.connect(transport);
-  return transport.handleRequest(request);
+  try {
+    const transport = new WebStandardStreamableHTTPServerTransport();
+    const server = buildServer(store, { publicBaseUrl, version });
+    await server.connect(transport);
+    return await transport.handleRequest(request);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "internal error";
+    return new Response(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        error: { code: -32000, message },
+        id: null,
+      }),
+      {
+        status: 400,
+        headers: { "content-type": "application/json" },
+      },
+    );
+  }
 }

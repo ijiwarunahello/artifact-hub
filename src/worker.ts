@@ -11,12 +11,10 @@ export default {
 
     if (url.pathname.startsWith("/mcp")) {
       const store = new CloudflareStore(env.ARTIFACT_KV, env.ARTIFACT_R2);
-      await store.init();
       return handleMcpRequest(request, store, env.PUBLIC_BASE_URL, VERSION);
     }
 
     const store = new CloudflareStore(env.ARTIFACT_KV, env.ARTIFACT_R2);
-    await store.init();
     const app = createHttpApp({ store, version: VERSION });
     return app.fetch(request, env, _ctx);
   },
