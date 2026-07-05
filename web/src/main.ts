@@ -242,9 +242,13 @@ function replaceUrlId(id: string | null) {
 }
 
 let lastPoll = new Date().toISOString();
-const POLL_INTERVAL = 3000;
+const POLL_INTERVAL = 15000;
+const MAX_BACKOFF = 120000;
+let currentInterval = POLL_INTERVAL;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function poll() {
+  if (document.hidden) return;
   try {
     const res = await fetch(`/api/events?since=${encodeURIComponent(lastPoll)}`);
     if (res.ok) {
@@ -256,13 +260,27 @@ async function poll() {
       }
       statusEl.textContent = "live";
       statusEl.classList.add("live");
+      currentInterval = POLL_INTERVAL;
     }
   } catch {
     statusEl.textContent = "offline";
     statusEl.classList.remove("live");
+    currentInterval = Math.min(currentInterval * 2, MAX_BACKOFF);
   }
-  setTimeout(poll, POLL_INTERVAL);
+  schedulePoll();
 }
+
+function schedulePoll() {
+  if (pollTimer !== null) clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, currentInterval);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    currentInterval = POLL_INTERVAL;
+    poll();
+  }
+});
 
 function upsert(meta: ArtifactMeta) {
   const idx = all.findIndex((m) => m.id === meta.id);
