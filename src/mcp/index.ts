@@ -347,6 +347,23 @@ export async function handleMcpRequest(
   publicBaseUrl: string,
   version: string,
 ): Promise<Response> {
+  if (request.method === "GET") {
+    // Each request gets a fresh, disposable transport (stateless mode), so a GET's
+    // standalone SSE stream would never receive a server-initiated message and would
+    // hang until the Workers runtime force-cancels it. This server has no async
+    // notifications to push, so refuse the stream up front instead of hanging.
+    return new Response(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Method not allowed: this server does not support the standalone SSE stream." },
+        id: null,
+      }),
+      {
+        status: 405,
+        headers: { Allow: "POST, DELETE", "content-type": "application/json" },
+      },
+    );
+  }
   try {
     const transport = new WebStandardStreamableHTTPServerTransport();
     const server = buildServer(store, { publicBaseUrl, version });
